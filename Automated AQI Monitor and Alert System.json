@@ -1,0 +1,295 @@
+{
+  "name": "Automated AQI Monitor and Alert System",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "230cf070-09a9-4f87-b0b0-b5f2766da469",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        2080,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "aqiThreshold",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "5b73fbbe-81c2-4104-92f3-1aca2a680766",
+              "name": "recipientEmail",
+              "value": "akfazameer186@gmail.com",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "cce3c5ee-2a88-4bde-9d28-a1cde6a24d7e",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2304,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://ip-api.com/json/",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "465b596f-5024-49d9-a8b0-4a64d0d33bf6",
+      "name": "Detect Location via IP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2528,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.waqi.info/feed/geo:{{ $json.lat }};{{ $json.lon }}/?token=demo",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "25e6cbab-e390-4f40-8f37-8ad71a859070",
+      "name": "Get AQI Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2752,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "aqi",
+              "value": "={{ $json.data.aqi }}",
+              "type": "number"
+            },
+            {
+              "id": "id-2",
+              "name": "aqiCategory",
+              "value": "={{ $json.data.aqi <= 50 ? \"Good\" : $json.data.aqi <= 100 ? \"Moderate\" : $json.data.aqi <= 150 ? \"Unhealthy for Sensitive Groups\" : $json.data.aqi <= 200 ? \"Unhealthy\" : $json.data.aqi <= 300 ? \"Very Unhealthy\" : \"Hazardous\" }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "city",
+              "value": "={{ $json.data.city.name || $('Detect Location via IP').item.json.city }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "dominantPollutant",
+              "value": "={{ $json.data.dominantpol }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "pm25",
+              "value": "={{ $json.data.iaqi.pm25?.v || \"N/A\" }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "pm10",
+              "value": "={{ $json.data.iaqi.pm10?.v || \"N/A\" }}",
+              "type": "string"
+            },
+            {
+              "id": "id-7",
+              "name": "detectedCity",
+              "value": "={{ $('Detect Location via IP').item.json.city }}",
+              "type": "string"
+            },
+            {
+              "id": "id-8",
+              "name": "detectedCountry",
+              "value": "={{ $('Detect Location via IP').item.json.country }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "e25e1032-630c-493e-8b03-fd0eb1c1d6bb",
+      "name": "Parse AQI Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2976,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "emailSubject",
+              "value": "={{ $json.aqi > 100 ? \"⚠\" : \"✅\" }} Air Quality Report for {{ $json.detectedCity }}, {{ $json.detectedCountry }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "emailBody",
+              "value": "=Your Location: {{ $json.detectedCity }}, {{ $json.detectedCountry }}\nNearest AQI Station: {{ $json.city }}\n\nCurrent AQI: {{ $json.aqi }} ({{ $json.aqiCategory }})\nDominant Pollutant: {{ $json.dominantPollutant }}\nPM2.5: {{ $json.pm25 }}\nPM10: {{ $json.pm10 }}\n\nStatus: {{ $json.aqiCategory }}\n\n{{ $json.aqi > 100 ? \"⚠ ALERT: The air quality at the nearest monitoring station is currently unhealthy. Your local air quality may be similar. Consider avoiding outdoor activities, wearing a mask if you must go outside, and staying indoors when possible.\" : \"✅ Good news! The air quality at the nearest monitoring station is safe. Your local air quality is likely similar.\" }}\n\nNote: AQI data is from the nearest available monitoring station.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "5b9009ba-f88a-4d09-b00c-e4942789e337",
+      "name": "Prepare Email Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3200,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "akfazameer4@gmail.com",
+        "toEmail": "={{ $('Workflow Configuration').item.json.recipientEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.emailBody }}",
+        "options": {}
+      },
+      "id": "ec846a4f-bf24-44f6-a718-8f67661a6723",
+      "name": "Send Email Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3424,
+        48
+      ],
+      "webhookId": "e7506fd4-c101-40c9-8b64-70eff00e9a15",
+      "credentials": {
+        "smtp": {
+          "id": "2j9r35XG3JCm17Rw",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Detect Location via IP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Location via IP": {
+      "main": [
+        [
+          {
+            "node": "Get AQI Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get AQI Data": {
+      "main": [
+        [
+          {
+            "node": "Parse AQI Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AQI Data": {
+      "main": [
+        [
+          {
+            "node": "Prepare Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Email Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "91012ffc-4056-4ec8-bfcb-21a47686872c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "659218e7d570ab7d0b6a3ff12d93998ee55413e245cb74c42430a623db50f897"
+  },
+  "id": "2at6wSYTWeppLrba",
+  "tags": []
+}
